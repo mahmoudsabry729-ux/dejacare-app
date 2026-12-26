@@ -111,7 +111,7 @@ function home(){
  <h2>تنبيهات الصلاحية (خلال 90 يوم)</h2>${al.sort((a,b)=>a[0]-b[0]).map(a=>`<div class="card row"><span class="name">${a[1]}</span>${expTag(a[2])}</div>`).join("")||empty("مفيش حاجة قربت تنتهي.")}
  <h2>خامات وعبوات قربت تخلص</h2>${low.map(m=>`<div class="card row"><span class="name">${esc(m.name)}</span><span class="tag warn">متبقي ${qtyText(m,matStock(m.id))}</span></div>`).join("")||empty("مفيش خامات تحت حد الطلب.")}
  <h2>الاستهلاك الشهر ده</h2>${Object.keys(use).length?`<div class="card">${Object.entries(use).map(([id,g])=>`<div class="row"><span>${esc(by("materials",id)?.name||"خامة محذوفة")}</span><span class="big">${qtyText(by("materials",id),g)}</span></div>`).join("")}</div>`:empty("لسه مفيش إنتاج متسجل الشهر ده.")}
- <h2>النسخ الاحتياطي</h2><div class="card"><div class="mut">آخر نسخة: ${esc(localStorage.getItem(KEY+"-last")||"لسه ما أخدتش نسخة")}</div><div class="acts"><button data-a="backup">تنزيل نسخة احتياطية</button><button data-a="csv">تصدير Excel (CSV)</button></div><label for="restore">استرجاع من نسخة</label><input id="restore" type="file" accept=".json,application/json"></div><p class="mut">الإصدار 2</p>`;
+ <h2>النسخ الاحتياطي</h2><div class="card"><div class="mut">آخر نسخة: ${esc(localStorage.getItem(KEY+"-last")||"لسه ما أخدتش نسخة")}</div><div class="acts"><button data-a="backup">تنزيل نسخة احتياطية</button><button data-a="csv">تصدير Excel (CSV)</button></div><label for="restore">استرجاع من نسخة</label><input id="restore" type="file" accept=".json,application/json"></div><p class="mut">الإصدار 3</p>`;
 }
 function profitCard(){
  const month=today().slice(0,7),list=data.sales.filter(s=>s.date.startsWith(month));
@@ -130,7 +130,7 @@ function mat(){
  return add("material","+ خامة أو عبوة جديدة")+`<h2>الخامات</h2>${raw.map(card).join("")||empty("ضيف خامة، وبعدين سجّل الكمية المستلمة وسعرها وصلاحيتها.")}<h2>العبوات والتغليف</h2>${pk.map(card).join("")||empty("ضيف الزجاجات والأغطية والليبلات والكراتين هنا.")}`;
 }
 function forms(){
- return add("formula","+ فورميلا جديدة")+(data.formulas.map(f=>`<div class="card"><div class="name">${esc(f.name)}</div>${f.items.map(i=>`<div class="row"><span>${esc(by("materials",i.materialId)?.name||"خامة محذوفة")}</span><span class="big">${fmt(i.pct)}%</span></div>`).join("")}<div class="mut">الباقي غير المتابع: ${fmt(100-f.items.reduce((s,i)=>s+i.pct,0))}%</div>${(f.packs||[]).length?`<div class="sub">${f.packs.map(i=>`<div class="row"><span>${esc(by("materials",i.materialId)?.name||"محذوف")}</span><span>${fmt(i.qty)} لكل عبوة</span></div>`).join("")}</div>`:""}<div class="acts"><button data-a="open" data-f="formula" data-id="${esc(f.id)}">تعديل</button>${del("formulas",f.id)}</div></div>`).join("")||empty("الفورميلا هي نسب الخامات والعبوات. ضيفهم الأول وبعدين ركّبها هنا."));
+ return add("formula","+ فورميلا جديدة")+`<div class="acts"><button data-a="plan" style="width:100%">احسب طلبية المورد</button></div>`+(data.formulas.map(f=>`<div class="card"><div class="name">${esc(f.name)}</div>${f.items.map(i=>`<div class="row"><span>${esc(by("materials",i.materialId)?.name||"خامة محذوفة")}</span><span class="big">${fmt(i.pct)}%</span></div>`).join("")}<div class="mut">الباقي غير المتابع: ${fmt(100-f.items.reduce((s,i)=>s+i.pct,0))}%</div>${(f.packs||[]).length?`<div class="sub">${f.packs.map(i=>`<div class="row"><span>${esc(by("materials",i.materialId)?.name||"محذوف")}</span><span>${fmt(i.qty)} لكل عبوة</span></div>`).join("")}</div>`:""}<div class="acts"><button data-a="open" data-f="formula" data-id="${esc(f.id)}">تعديل</button>${del("formulas",f.id)}</div></div>`).join("")||empty("الفورميلا هي نسب الخامات والعبوات. ضيفهم الأول وبعدين ركّبها هنا."));
 }
 function bat(){
  return add("batch","+ تشغيلة إنتاج")+([...data.batches].sort((a,b)=>b.date.localeCompare(a.date)).map(b=>{const c=batchCost(b),q=qcOf(b),k="qc"+b.id;
@@ -168,6 +168,31 @@ function openForm(f,id){
  form={f,id};$("#view").innerHTML=formHTML();window.scrollTo(0,0);
 }
 
+let order="";
+function openPlan(){
+ if(!data.formulas.length)return toast("ضيف فورميلا الأول.");
+ form={f:"plan"};
+ $("#view").innerHTML=`<div class="card"><h2 style="margin-top:0">طلبية المورد</h2><p class="mut">اكتب عدد العبوات وحجمها للمنتجات اللي هتصنعها، وسيب الباقي فاضي. الحساب على إن 1 مل = 1 جم.</p>${data.formulas.map(f=>{const last=data.batches.filter(b=>b.formulaId===f.id&&b.size).sort((a,b)=>b.date.localeCompare(a.date))[0];return `<div class="sub plan" data-id="${esc(f.id)}"><div class="name">${esc(f.name)}</div><div class="pair" style="grid-template-columns:1fr 1fr"><input class="pu" inputmode="numeric" placeholder="عدد العبوات" aria-label="عدد العبوات"><input class="ps" inputmode="decimal" placeholder="حجم العبوة مل/جم" aria-label="حجم العبوة" value="${esc(last?.size||"")}"></div></div>`}).join("")}${field("waste","نسبة هالك إضافية % (اختياري)",'inputmode="decimal"')}<p id="err" role="alert"></p><button class="primary" data-a="calc">احسب</button><div id="out"></div><div class="acts"><button data-a="close">رجوع</button></div></div>`;
+ window.scrollTo(0,0);
+}
+function calc(){
+ order="";$("#out").innerHTML="";$("#err").textContent="";
+ const fail=t=>{$("#err").textContent=t};
+ const w=$("#waste").value.trim()?num($("#waste").value):0;if(!(w>=0&&w<=100))return fail("نسبة الهالك من 0 لـ 100.");
+ const need={};let any=false;
+ for(const row of document.querySelectorAll(".plan")){
+  const f=by("formulas",row.dataset.id),u=row.querySelector(".pu").value.trim();if(!u)continue;
+  const units=num(u),size=num(row.querySelector(".ps").value);
+  if(!(Number.isInteger(units)&&units>0&&size>0))return fail(`راجع العدد والحجم في ${f.name}.`);
+  any=true;const k=1+w/100;
+  f.items.forEach(i=>need[i.materialId]=(need[i.materialId]||0)+units*size*i.pct/100*k);
+  (f.packs||[]).forEach(i=>need[i.materialId]=(need[i.materialId]||0)+units*i.qty*k);
+ }
+ if(!any)return fail("اكتب عدد العبوات لمنتج واحد على الأقل.");
+ const rows=Object.entries(need).map(([id,n])=>{const m=by("materials",id),req=isPack(m)?Math.ceil(n-1e-9):Math.ceil(n*10-1e-6)/10,have=m?matStock(id):0;return {m,req,have,buy:Math.max(0,Math.round((req-have)*10)/10)}}).filter(r=>r.m).sort((a,b)=>b.buy-a.buy);
+ order=rows.filter(r=>r.buy>0).map(r=>`- ${r.m.name}: ${qtyText(r.m,r.buy)}`).join("\n");
+ $("#out").innerHTML=rows.map(r=>`<div class="sub"><div class="row"><span class="name">${esc(r.m.name)}</span>${r.buy>0?`<span class="tag warn">اطلب ${qtyText(r.m,r.buy)}</span>`:'<span class="tag ok">متوفر</span>'}</div><div class="mut">محتاج ${qtyText(r.m,r.req)} · عندك ${qtyText(r.m,r.have)}</div></div>`).join("")+(order?'<div class="acts"><button data-a="copy">نسخ الطلبية للمورد</button></div>':"");
+}
 function build(){
  const {f,id}=form,v=k=>($("#"+k)?.value||"").trim();
  const need=(c,m)=>{if(!c)throw new Error(m)};
@@ -226,6 +251,9 @@ document.addEventListener("click",async e=>{
  else if(a==="rmrow"){if(b.parentElement.classList.contains("pk")||document.querySelectorAll("#rows .pair").length>1)b.parentElement.remove()}
  else if(a==="csv")csv();
  else if(a==="backup")backup();
+ else if(a==="plan")openPlan();
+ else if(a==="calc")calc();
+ else if(a==="copy"){try{await navigator.clipboard.writeText("طلبية:\n"+order);toast("اتنسخت، الصقها في واتساب.")}catch{toast("النسخ ما اشتغلش، خد سكرين شوت.")}}
  else if(a==="del"){const {c,id}=b.dataset,why=blocked(c,id);if(why)return toast(why);
   if(confirmKey!==c+id){confirmKey=c+id;return render()}
   confirmKey=null;try{await db.doc(c+"/"+id).delete();toast("اتحذف.")}catch{toast("الحذف فشل. جرّب تاني.")}}
