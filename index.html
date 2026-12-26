@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#0f6e66"><link rel="apple-touch-icon" href="icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes">
+<style>body{margin:0}[hidden]{display:none!important}</style>
+<title>مخزن ديجا كير</title>
+<meta name="claude:search" content="تطبيق عربي لإدارة مخزون ديجا كير: الخامات والمواد الفعالة، الفورميلات، تشغيلات الإنتاج، مبيعات العبوات وتواريخ الصلاحية. تضيف استلام خامة أو تشغيلة أو بيع، والمخزون يتخصم تلقائي.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">
+<style>
+/* layout: one column, sticky tabs, ledger-like rows */
+:root{--bg:#f2f6f5;--card:#fff;--fg:#14302e;--mut:#5b7270;--line:#d5e2df;--acc:#0f6e66;--accfg:#fff;--bad:#b3261e;--badbg:#fdecea;--warn:#8a5a00;--warnbg:#fff3d6;--ok:#1d6b3a;--okbg:#e4f4e9}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1716;--card:#16221f;--fg:#e6f0ee;--mut:#94ada9;--line:#2a3b38;--acc:#4fbfb2;--accfg:#06211e;--bad:#ff9d94;--badbg:#3d1a17;--warn:#ffd27a;--warnbg:#382a0b;--ok:#8fdcab;--okbg:#12301f;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e1716;--card:#16221f;--fg:#e6f0ee;--mut:#94ada9;--line:#2a3b38;--acc:#4fbfb2;--accfg:#06211e;--bad:#ff9d94;--badbg:#3d1a17;--warn:#ffd27a;--warnbg:#382a0b;--ok:#8fdcab;--okbg:#12301f;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.6 Cairo,system-ui,sans-serif;direction:rtl}
+.wrap{max-width:640px;margin:auto;padding-block:16px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1{font-size:22px;font-weight:800;margin:0 0 10px}
+h2{font-size:16px;margin:18px 0 8px}
+nav{position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);z-index:5;display:flex;gap:4px;padding-block:8px;overflow-x:auto}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:7px 12px;min-height:40px}
+nav button{flex:1;white-space:nowrap;padding:6px 8px;font-size:14px}
+nav button[aria-selected="true"],.primary{background:var(--acc);border-color:var(--acc);color:var(--accfg);font-weight:700}
+.primary{width:100%}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:10px}
+.row{display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap}
+.name{font-weight:700;min-width:0;overflow-wrap:anywhere}
+.big{font-weight:800;font-variant-numeric:tabular-nums}
+.mut{color:var(--mut);font-size:13px}
+.tag{font-size:12px;font-weight:700;border-radius:5px;padding:1px 7px;display:inline-block}
+.bad{background:var(--badbg);color:var(--bad)}.warn{background:var(--warnbg);color:var(--warn)}.ok{background:var(--okbg);color:var(--ok)}
+.sub{border-top:1px solid var(--line);margin-top:8px;padding-top:8px}
+.acts{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.acts button{font-size:13px;min-height:34px;padding:4px 10px}
+label{display:block;font-size:13px;font-weight:600;margin-top:10px}
+input,select{width:100%;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);min-height:42px}
+.pair{display:grid;grid-template-columns:2fr 1fr auto;gap:6px;margin-top:6px}
+#err{color:var(--bad);font-weight:700;margin:8px 0 0}
+#msg{position:fixed;bottom:0;inset-inline:0;background:var(--fg);color:var(--bg);text-align:center;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));z-index:20}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.stats .card{margin:0}
+</style>
+
+</head><body>
+<div class="wrap">
+<h1>مخزن ديجا كير</h1>
+<nav id="tabs"></nav>
+<main id="view"><p class="mut">بيتم تحميل البيانات…</p></main>
+</div>
+<div id="msg" hidden></div>
+
+<script>
+(()=>{
+const TABS=[["home","الرئيسية"],["mat","الخامات"],["for","الفورميلات"],["bat","الإنتاج"],["sale","المبيعات"]];
+const COLS=["materials","lots","formulas","batches","sales"];
+const data={materials:[],lots:[],formulas:[],batches:[],sales:[]};
+const ready=new Set();
+let db=null,dl=null,tab="home",form=null,confirmKey=null,busy=false;
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const num=v=>{const s=String(v??"").replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[٫,]/g,".").trim();return s===""?NaN:Number(s)};
+const fmt=n=>(Math.round(n*100)/100).toLocaleString("en-US");
+const grams=n=>Math.abs(n)>=1000?fmt(n/1000)+" كجم":fmt(n)+" جم";
+const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const today=()=>iso(new Date());
+const daysLeft=d=>Math.round((new Date(d+"T00:00")-new Date(today()+"T00:00"))/864e5);
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const by=(c,id)=>data[c].find(x=>x.id===id);
+
+const lotUsed=id=>data.batches.reduce((s,b)=>s+(b.used||[]).filter(u=>u.lotId===id).reduce((a,u)=>a+u.g,0),0);
+const lotLeft=l=>Math.max(0,Math.round((l.g-lotUsed(l.id))*1000)/1000);
+const matLots=id=>data.lots.filter(l=>l.materialId===id).sort((a,b)=>a.exp.localeCompare(b.exp));
+const matStock=id=>matLots(id).filter(l=>daysLeft(l.exp)>=0).reduce((s,l)=>s+lotLeft(l),0);
+const sold=id=>data.sales.filter(s=>s.batchId===id).reduce((a,s)=>a+s.qty,0);
+const inStock=b=>b.units-sold(b.id);
+const expTag=d=>{const n=daysLeft(d);return n<0?`<span class="tag bad">منتهية ${esc(d)}</span>`:n<=90?`<span class="tag warn">باقي ${n} يوم</span>`:`<span class="tag ok">${esc(d)}</span>`};
+
+function toast(t){const m=$("#msg");m.textContent=t;m.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>m.hidden=true,3500)}
+const del=(c,id)=>{const k=c+id;return `<button data-a="del" data-c="${c}" data-id="${esc(id)}">${confirmKey===k?"اضغط تاني للتأكيد":"حذف"}</button>`};
+const empty=t=>`<div class="card mut">${t}</div>`;
+const add=(f,t)=>`<button class="primary" data-a="open" data-f="${f}">${t}</button>`;
+
+function home(){
+ const al=[];
+ data.lots.forEach(l=>{const m=by("materials",l.materialId),q=lotLeft(l),n=daysLeft(l.exp);if(m&&q>0&&n<=90)al.push([n,`خامة: ${esc(m.name)} (${grams(q)})`,l.exp])});
+ data.batches.forEach(b=>{const q=inStock(b),n=daysLeft(b.exp);if(q>0&&n<=90)al.push([n,`عبوات: ${esc(b.name)} تشغيلة ${esc(b.code)} (${q} عبوة)`,b.exp])});
+ const low=data.materials.filter(m=>m.min>0&&matStock(m.id)<=m.min);
+ const month=today().slice(0,7);
+ const use={};data.batches.filter(b=>b.date.startsWith(month)).forEach(b=>(b.used||[]).forEach(u=>use[u.materialId]=(use[u.materialId]||0)+u.g));
+ const stat=(n,t)=>`<div class="card"><div class="big" style="font-size:24px">${n}</div><div class="mut">${t}</div></div>`;
+ return `<div class="stats">${stat(data.batches.reduce((s,b)=>s+(daysLeft(b.exp)>=0?inStock(b):0),0),"عبوة صالحة في المخزن")}${stat(data.sales.reduce((s,x)=>s+x.qty,0),"إجمالي العبوات المباعة")}</div>
+ <h2>تنبيهات الصلاحية (خلال 90 يوم)</h2>${al.sort((a,b)=>a[0]-b[0]).map(a=>`<div class="card row"><span class="name">${a[1]}</span>${expTag(a[2])}</div>`).join("")||empty("مفيش حاجة قربت تنتهي.")}
+ <h2>خامات قربت تخلص</h2>${low.map(m=>`<div class="card row"><span class="name">${esc(m.name)}</span><span class="tag warn">متبقي ${grams(matStock(m.id))}</span></div>`).join("")||empty("مفيش خامات تحت حد الطلب.")}
+ <h2>استهلاك الخامات الشهر ده</h2>${Object.keys(use).length?`<div class="card">${Object.entries(use).map(([id,g])=>`<div class="row"><span>${esc(by("materials",id)?.name||"خامة محذوفة")}</span><span class="big">${grams(g)}</span></div>`).join("")}</div>`:empty("لسه مفيش إنتاج متسجل الشهر ده.")}
+ <h2>النسخ الاحتياطي</h2><div class="card"><div class="mut">آخر نسخة: ${esc(localStorage.getItem(KEY+"-last")||"لسه ما أخدتش نسخة")}</div><div class="acts"><button data-a="backup">تنزيل نسخة احتياطية</button><button data-a="csv">تصدير Excel (CSV)</button></div><label for="restore">استرجاع من نسخة</label><input id="restore" type="file" accept=".json,application/json"></div>`;
+}
+function mat(){
+ return add("material","+ خامة جديدة")+(data.materials.map(m=>{
+  const used=data.batches.reduce((s,b)=>s+(b.used||[]).filter(u=>u.materialId===m.id).reduce((a,u)=>a+u.g,0),0);
+  return `<div class="card"><div class="row"><span class="name">${esc(m.name)}${m.active?' <span class="tag ok">فعالة</span>':""}</span><span class="big">${grams(matStock(m.id))}</span></div>
+  <div class="mut">استخدمت منها إجمالًا ${grams(used)}</div>
+  ${matLots(m.id).map(l=>`<div class="sub"><div class="row"><span class="mut">لوط ${esc(l.lot||"—")}: باقي ${grams(lotLeft(l))} من ${grams(l.g)}</span>${expTag(l.exp)}</div><div class="acts">${del("lots",l.id)}</div></div>`).join("")}
+  <div class="acts"><button data-a="open" data-f="lot" data-id="${esc(m.id)}">+ استلام كمية</button>${del("materials",m.id)}</div></div>`}).join("")||empty("ابدأ بإضافة خامة، وبعدين سجّل الكمية المستلمة وتاريخ صلاحيتها."));
+}
+function forms(){
+ return add("formula","+ فورميلا جديدة")+(data.formulas.map(f=>`<div class="card"><div class="name">${esc(f.name)}</div>${f.items.map(i=>`<div class="row"><span>${esc(by("materials",i.materialId)?.name||"خامة محذوفة")}</span><span class="big">${fmt(i.pct)}%</span></div>`).join("")}<div class="mut">الباقي غير المتابع: ${fmt(100-f.items.reduce((s,i)=>s+i.pct,0))}%</div><div class="acts"><button data-a="open" data-f="formula" data-id="${esc(f.id)}">تعديل</button>${del("formulas",f.id)}</div></div>`).join("")||empty("الفورميلا هي نسب الخامات. ضيف الخامات الأول وبعدين ركّبها هنا."));
+}
+function bat(){
+ return add("batch","+ تشغيلة إنتاج")+([...data.batches].sort((a,b)=>b.date.localeCompare(a.date)).map(b=>`<div class="card"><div class="row"><span class="name">${esc(b.name)} — ${esc(b.code)}</span>${expTag(b.exp)}</div><div class="mut">${esc(b.date)} · ${grams(b.g)} · ${b.units} عبوة ${b.size?fmt(b.size)+" مل/جم":""}</div><div class="row"><span>متبقي</span><span class="big">${inStock(b)} عبوة</span></div><div class="sub mut">${(b.used||[]).map(u=>`${esc(by("materials",u.materialId)?.name||"؟")}: ${grams(u.g)} (لوط ${esc(by("lots",u.lotId)?.lot||"—")})`).join("<br>")}</div><div class="acts">${del("batches",b.id)}</div></div>`).join("")||empty("كل تشغيلة بتخصم خاماتها تلقائي من أقرب لوط في تاريخ الانتهاء."));
+}
+function sale(){
+ return add("sale","+ تسجيل بيع")+([...data.sales].sort((a,b)=>b.date.localeCompare(a.date)).map(s=>{const b=by("batches",s.batchId);return `<div class="card"><div class="row"><span class="name">${esc(b?.name||"؟")} — ${esc(b?.code||"")}</span><span class="big">${s.qty} عبوة</span></div><div class="mut">${esc(s.date)}${s.note?" · "+esc(s.note):""}</div><div class="acts">${del("sales",s.id)}</div></div>`}).join("")||empty("لسه مفيش مبيعات. سجّل الإنتاج الأول وبعدين البيع."));
+}
+
+const field=(id,l,extra="",val="")=>`<label for="${id}">${l}</label><input id="${id}" value="${esc(val)}" ${extra}>`;
+const opts=(arr,sel)=>arr.map(([v,t])=>`<option value="${esc(v)}" ${v===sel?"selected":""}>${esc(t)}</option>`).join("");
+const dec='inputmode="decimal"';
+const pairRow=(i={})=>`<div class="pair"><select aria-label="الخامة" class="pm">${opts(data.materials.map(m=>[m.id,m.name]),i.materialId)}</select><input aria-label="النسبة %" class="pp" ${dec} placeholder="%" value="${esc(i.pct??"")}"><button type="button" data-a="rmrow" aria-label="إزالة">×</button></div>`;
+
+function formHTML(){
+ const {f,id}=form;let t,h;
+ if(f==="material"){t="خامة جديدة";h=field("name","اسم الخامة")+`<label for="active">النوع</label><select id="active"><option value="1">مادة فعالة</option><option value="0">خامة أساسية</option></select>`+field("min","حد إعادة الطلب بالجرام (اختياري)",dec)}
+ if(f==="lot"){t="استلام: "+esc(by("materials",id)?.name);h=field("g","الكمية بالجرام",dec)+field("lot","رقم اللوط")+field("exp","تاريخ انتهاء الصلاحية",'type="date"')}
+ if(f==="formula"){const x=id&&by("formulas",id);t=x?"تعديل الفورميلا":"فورميلا جديدة";h=field("name","اسم المنتج","",x?.name)+`<label>الخامات ونسبها % (وزن/وزن)</label><div id="rows">${(x?x.items:[{}]).map(pairRow).join("")}</div><div class="acts"><button type="button" data-a="addrow">+ خامة</button></div>`}
+ if(f==="batch"){t="تشغيلة إنتاج";h=`<label for="fid">الفورميلا</label><select id="fid">${opts(data.formulas.map(x=>[x.id,x.name]))}</select>`+field("code","رقم التشغيلة")+field("g","وزن التشغيلة بالجرام",dec)+field("units","عدد العبوات الناتجة",'inputmode="numeric"')+field("size","حجم العبوة مل/جم (اختياري)",dec)+field("date","تاريخ الإنتاج",'type="date"',today())+field("exp","تاريخ انتهاء صلاحية المنتج",'type="date"')}
+ if(f==="sale"){t="تسجيل بيع";h=`<label for="bid">التشغيلة</label><select id="bid">${opts(data.batches.filter(b=>inStock(b)>0&&daysLeft(b.exp)>=0).sort((a,b)=>a.exp.localeCompare(b.exp)).map(b=>[b.id,`${b.name} — ${b.code} (${inStock(b)} متاح)`]))}</select>`+field("qty","عدد العبوات",'inputmode="numeric"')+field("date","تاريخ البيع",'type="date"',today())+field("note","ملاحظة (اختياري)")}
+ return `<form class="card" id="form" novalidate><h2 style="margin-top:0">${t}</h2>${h}<p id="err" role="alert"></p><button class="primary" type="submit">حفظ</button><div class="acts"><button type="button" data-a="close">إلغاء</button></div></form>`;
+}
+
+function render(){
+ $("#tabs").innerHTML=TABS.map(([k,t])=>`<button role="tab" aria-selected="${k===tab}" data-a="tab" data-t="${k}">${t}</button>`).join("");
+ if(ready.size<COLS.length||form)return;
+ $("#view").innerHTML={home,mat,for:forms,bat,sale}[tab]();
+}
+function openForm(f,id){
+ if(f==="formula"&&!data.materials.length)return toast("ضيف خامة الأول.");
+ if(f==="batch"&&!data.formulas.length)return toast("ضيف فورميلا الأول.");
+ if(f==="sale"&&!data.batches.some(b=>inStock(b)>0&&daysLeft(b.exp)>=0))return toast("مفيش عبوات صالحة متاحة للبيع.");
+ form={f,id};$("#view").innerHTML=formHTML();window.scrollTo(0,0);
+}
+
+function build(){
+ const {f,id}=form,v=k=>($("#"+k)?.value||"").trim();
+ const need=(c,m)=>{if(!c)throw new Error(m)};
+ if(f==="material"){need(v("name"),"اكتب اسم الخامة.");const min=v("min")?num(v("min")):0;need(min>=0,"حد الطلب لازم يكون رقم.");return ["materials",uid(),{name:v("name"),active:v("active")==="1",min}]}
+ if(f==="lot"){need(num(v("g"))>0,"اكتب كمية صحيحة.");need(v("exp"),"تاريخ الصلاحية مطلوب.");return ["lots",uid(),{materialId:id,g:num(v("g")),lot:v("lot"),exp:v("exp")}]}
+ if(f==="formula"){need(v("name"),"اكتب اسم المنتج.");const items=[...document.querySelectorAll(".pair")].map(r=>({materialId:r.querySelector(".pm").value,pct:num(r.querySelector(".pp").value)}));need(items.length&&items.every(i=>i.materialId&&i.pct>0),"كل خامة محتاجة نسبة أكبر من صفر.");need(new Set(items.map(i=>i.materialId)).size===items.length,"فيه خامة مكررة.");need(items.reduce((s,i)=>s+i.pct,0)<=100.0001,"مجموع النسب أكبر من 100%.");return ["formulas",id||uid(),{name:v("name"),items}]}
+ if(f==="batch"){const fm=by("formulas",v("fid")),g=num(v("g")),units=num(v("units")),size=v("size")?num(v("size")):0;
+  need(fm,"اختار فورميلا.");need(v("code"),"اكتب رقم التشغيلة.");need(g>0,"اكتب وزن التشغيلة.");need(Number.isInteger(units)&&units>0,"عدد العبوات لازم يكون رقم صحيح.");need(size>=0,"حجم العبوة لازم يكون رقم.");need(v("date"),"تاريخ الإنتاج مطلوب.");need(v("exp")>v("date"),"تاريخ الانتهاء لازم يكون بعد الإنتاج.");
+  need(!size||units*size<=g*1.1,"عدد العبوات × الحجم أكبر من وزن التشغيلة. راجع الأرقام.");
+  const used=[],short=[];
+  fm.items.forEach(i=>{let want=Math.round(g*i.pct*10)/1000;const m=by("materials",i.materialId);need(m,"الفورميلا فيها خامة محذوفة. عدّلها.");
+   for(const l of matLots(m.id)){if(want<=0.0005)break;if(l.exp<v("date"))continue;const take=Math.min(want,lotLeft(l));if(take>0){used.push({materialId:m.id,lotId:l.id,g:take});want-=take}}
+   if(want>0.0005)short.push(`${m.name}: ناقص ${grams(want)}`)});
+  need(!short.length,"المخزون الصالح مش كفاية. "+short.join("، "));
+  return ["batches",uid(),{name:fm.name,formulaId:fm.id,code:v("code"),g,units,size,date:v("date"),exp:v("exp"),used}]}
+ const b=by("batches",v("bid")),q=num(v("qty"));
+ need(b,"اختار تشغيلة.");need(Number.isInteger(q)&&q>0,"العدد لازم يكون رقم صحيح.");need(q<=inStock(b),`المتاح ${inStock(b)} عبوة بس.`);need(v("date"),"التاريخ مطلوب.");need(v("date")<=b.exp,"التشغيلة دي منتهية في تاريخ البيع.");
+ return ["sales",uid(),{batchId:b.id,qty:q,date:v("date"),note:v("note")}];
+}
+
+const blocked=(c,id)=>{
+ if(c==="materials"&&(data.lots.some(l=>l.materialId===id)||data.formulas.some(f=>f.items.some(i=>i.materialId===id))))return "الخامة ليها كميات أو داخلة في فورميلا. احذف دول الأول.";
+ if(c==="lots"&&lotUsed(id)>0)return "اللوط ده اتستخدم في إنتاج، مينفعش يتحذف.";
+ if(c==="batches"&&sold(id)>0)return "فيه مبيعات على التشغيلة دي. احذف المبيعات الأول.";
+ return "";
+};
+function csv(){
+ const q=x=>{let s=String(x??"");if(/^[=+\-@]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
+ const rows=[["النوع","الاسم","الكود","الكمية","المتبقي","التاريخ","الصلاحية"]];
+ data.lots.forEach(l=>rows.push(["خامة (جم)",by("materials",l.materialId)?.name,l.lot,l.g,lotLeft(l),"",l.exp]));
+ data.formulas.forEach(f=>f.items.forEach(i=>rows.push(["فورميلا (%)",f.name,by("materials",i.materialId)?.name,i.pct,"","",""])));
+ data.batches.forEach(b=>{rows.push(["تشغيلة (عبوة)",b.name,b.code,b.units,inStock(b),b.date,b.exp]);(b.used||[]).forEach(u=>rows.push(["استهلاك (جم)",by("materials",u.materialId)?.name,b.code,u.g,"",b.date,""]))});
+ data.sales.forEach(s=>{const b=by("batches",s.batchId);rows.push(["بيع (عبوة)",b?.name,b?.code,s.qty,"",s.date,""])});
+ dl.save({filename:`dejacare-${today()}.csv`,data:"\ufeff"+rows.map(r=>r.map(q).join(",")).join("\n")}).catch(()=>toast("الملف ما اتنزلش."));
+}
+
+document.addEventListener("click",async e=>{
+ const b=e.target.closest("[data-a]");if(!b)return;const a=b.dataset.a;
+ if(a!=="del")confirmKey=null;
+ if(a==="tab"){tab=b.dataset.t;form=null;render()}
+ else if(a==="open"){if(db&&ready.size===COLS.length)openForm(b.dataset.f,b.dataset.id)}
+ else if(a==="close"){form=null;render()}
+ else if(a==="addrow")$("#rows").insertAdjacentHTML("beforeend",pairRow());
+ else if(a==="rmrow"){if(document.querySelectorAll(".pair").length>1)b.parentElement.remove()}
+ else if(a==="csv")csv();
+ else if(a==="backup")backup();
+ else if(a==="del"){const {c,id}=b.dataset,why=blocked(c,id);if(why)return toast(why);
+  if(confirmKey!==c+id){confirmKey=c+id;return render()}
+  confirmKey=null;try{await db.doc(c+"/"+id).delete();toast("اتحذف.")}catch{toast("الحذف فشل. جرّب تاني.")}}
+});
+document.addEventListener("submit",async e=>{
+ e.preventDefault();if(busy)return;
+ try{const [c,id,doc]=build();busy=true;await db.doc(c+"/"+id).set(doc);form=null;render();toast("اتحفظ.")}
+ catch(x){const el=$("#err");if(el)el.textContent=x.name!=="Error"?"الحفظ فشل.":x.message}
+ finally{busy=false}
+});
+
+
+const KEY="dejacare-stock-v1";
+function localDB(){
+ const raw=localStorage.getItem(KEY);
+ const S=raw?JSON.parse(raw):{};COLS.forEach(c=>S[c]=S[c]||{});
+ const L={};
+ const snap=c=>({docs:Object.entries(S[c]).map(([id,d])=>({id,data:()=>d}))});
+ const commit=(c,next)=>{localStorage.setItem(KEY,JSON.stringify({...S,[c]:next}));S[c]=next;L[c]&&L[c](snap(c))};
+ return {collection:c=>({onSnapshot(f){L[c]=f;f(snap(c))}}),
+  doc:p=>{const [c,id]=p.split("/");return {async set(d){commit(c,{...S[c],[id]:d})},async delete(){const n={...S[c]};delete n[id];commit(c,n)}}}};
+}
+function saveFile({filename,data,type}){
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data],{type:type||"text/csv;charset=utf-8"}));a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);return Promise.resolve();
+}
+function backup(){
+ saveFile({filename:`dejacare-backup-${today()}.json`,type:"application/json",data:localStorage.getItem(KEY)||"{}"});
+ try{localStorage.setItem(KEY+"-last",today())}catch{}
+ render();
+}
+async function restore(file){
+ try{
+  const j=JSON.parse(await file.text());
+  if(!j||!COLS.every(c=>j[c]&&typeof j[c]==="object"))throw 0;
+  const n=COLS.reduce((s,c)=>s+Object.keys(j[c]).length,0);
+  if(!window.confirm(`النسخة فيها ${n} سجل، وهتستبدل كل البيانات الحالية. تكمل؟`))return;
+  localStorage.setItem(KEY,JSON.stringify(j));location.reload();
+ }catch{toast("الملف ده مش نسخة احتياطية سليمة.")}
+}
+document.addEventListener("change",e=>{if(e.target.id==="restore"&&e.target.files[0])restore(e.target.files[0])});
+const fail=t=>{$("#view").innerHTML=empty(t)};
+(async()=>{
+ render();
+ try{db=localDB()}catch{return fail("تعذر قراءة البيانات المحفوظة. ما تمسحش بيانات المتصفح، وجرّب تفتح التطبيق تاني.")}
+ dl={save:saveFile};
+ navigator.storage?.persist?.();
+ if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+ COLS.forEach(c=>db.collection(c).onSnapshot(s=>{data[c]=s.docs.map(d=>({...d.data(),id:d.id}));ready.add(c);render()},()=>fail("حصل خطأ في قراءة البيانات. اقفل التطبيق وافتحه تاني.")));
+})();
+})();
+</script>
+</body></html>
